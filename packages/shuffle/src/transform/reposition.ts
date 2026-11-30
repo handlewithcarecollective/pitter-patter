@@ -9,26 +9,21 @@ export function reposition(view: EditorView, before: number, rect: DOMRect): Tra
   const gridWrapper = view.dom.closest("[data-shuffle-wrapper]");
   if (!gridWrapper) return null;
 
+  const skeletonRect = gridWrapper.getBoundingClientRect();
+
   const bars = gridWrapper.querySelectorAll("[data-shuffle-skeleton-bar]");
 
-  let closestBar: null | number = null;
-  let closestDistance: null | number = null;
+  let closestBar = -1;
+  let closestDistance = Math.abs(rect.left - skeletonRect.left);
   for (let i = 0; i < bars.length; i++) {
     const bar = bars.item(i);
     const barRect = bar.getBoundingClientRect();
     const distance = Math.abs(rect.left - barRect.left);
-    if (closestBar === null || closestDistance === null) {
-      closestBar = i;
-      closestDistance = Math.abs(rect.left - barRect.left);
-      continue;
-    }
     if (closestDistance > distance) {
       closestBar = i;
       closestDistance = distance;
     }
   }
-
-  if (closestBar === null) return null;
 
   const $before = view.state.doc.resolve(before);
   const node = $before.nodeAfter;
@@ -39,12 +34,12 @@ export function reposition(view: EditorView, before: number, rect: DOMRect): Tra
     return null;
   }
 
-  const diff = shuffleStart - (closestBar + 1);
-  if (!diff) return null;
+  const width = shuffleEnd - shuffleStart;
 
-  const newStart = Math.max(0, closestBar + 1);
-  const newEnd = Math.min(shuffleEnd - diff, 12);
-  if (newStart - newEnd !== shuffleStart - shuffleEnd) return null;
+  const newStart = Math.min(closestBar + 1, 13 - width);
+  const newEnd = newStart + width;
+
+  if (shuffleStart === newStart) return null;
 
   let transaction!: Transaction;
   setShuffleColumns(
