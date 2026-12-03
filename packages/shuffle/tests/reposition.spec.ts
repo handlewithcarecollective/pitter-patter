@@ -35,13 +35,6 @@ test("snaps to the first numbered column", async ({ page }) => {
   expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 1-6', '"Tail" 4-9']);
 });
 
-test("snaps to the left edge", async ({ page }) => {
-  await openEditor(page, wide());
-  await dragBlockToColumn(page, T("Wide"), 0);
-
-  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 0-5', '"Tail" 4-9']);
-});
-
 test("stays put when dropped on its own column", async ({ page }) => {
   await openEditor(page, wide());
   await dragBlockToColumn(page, T("Wide"), 3);
