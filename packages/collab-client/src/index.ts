@@ -120,7 +120,7 @@ export class CollabClient {
 }
 
 export interface LongPollListenerOptions {
-  // Todo: the timeout option is not currently used in the LongPollListner. Add support for it.
+  // Todo: the timeout option is not currently used in the LongPollListener. Add support for it.
   // timeout?: number;
   /**
    * Any headers that need to be included in requests to your long polling endpoint. Defaults to an empty object.

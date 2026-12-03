@@ -191,7 +191,7 @@ export class CollabAuthority<Transaction> {
    * are found or after a timeout specified in the CollabAuthority's `broadcastManager`.
    */
   async listenForCommit(docId: string, version: number, signal?: AbortSignal) {
-    // Create listner to notify if commits are made. After this await, the listener is registered with
+    // Create listener to notify if commits are made. After this await, the listener is registered with
     // the notification service and will be notified if a commit is made.
     const { listen, abort } = await this.broadcastManager.createCommitListener(
       docId,
