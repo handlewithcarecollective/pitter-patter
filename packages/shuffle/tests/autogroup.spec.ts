@@ -78,7 +78,7 @@ test("a third block can join a row that has room", async ({ page }) => {
   await dragBlockToPoint(page, T("Loose"), { x: row.right - 30, y: row.top + row.height / 2 });
 
   const children = (await tree(page)).filter((line) => line.startsWith("  "));
-  expect(children).toEqual(['  "L" 1-4', '  "R" 5-8', '  "Loose" 4-9']);
+  expect(children).toEqual(['  "L" 1-4', '  "R" 5-8', '  "Loose" 8-13']);
 });
 
 test("a block dropped on a block that is already in a row joins that row", async ({ page }) => {

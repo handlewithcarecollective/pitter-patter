@@ -28,7 +28,7 @@ test("snaps to a grid column", async ({ page }) => {
   expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 6-11', '"Tail" 4-9']);
 });
 
-test("snaps to the first column", async ({ page }) => {
+test("snaps to the first numbered column", async ({ page }) => {
   await openEditor(page, wide());
   await dragBlockToColumn(page, T("Wide"), 1);
 
@@ -49,26 +49,34 @@ test("a nudge of one column is enough", async ({ page }) => {
   expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 4-9', '"Tail" 4-9']);
 });
 
+test("snaps to the right edge", async ({ page }) => {
+  await openEditor(page, wide());
+  await dragBlockToColumn(page, T("Wide"), 8);
+
+  // Allow the right edge to go to "column 13" (aka the right edge of the grid)
+  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 8-13', '"Tail" 4-9']);
+});
+
 test("will not push a block past the right hand edge", async ({ page }) => {
   await openEditor(page, wide());
   await dragBlockToColumn(page, T("Wide"), 12);
 
-  // Six columns wide starting at 12 would run off the grid, so the move is refused outright.
-  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 3-8', '"Tail" 4-9']);
+  // Six columns wide starting at 12 would run off the grid, so we move it as far right as possible
+  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 8-13', '"Tail" 4-9']);
 });
 
-test("will not slide a block any further right than the edge", async ({ page }) => {
+test("slides to the right edge when dragged right out of bounds", async ({ page }) => {
   await openEditor(page, wide());
   await dragBlockBy(page, T("Wide"), 600, 0);
 
-  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 3-8', '"Tail" 4-9']);
+  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 8-13', '"Tail" 4-9']);
 });
 
-test("slides to the first column when dragged off the left hand edge", async ({ page }) => {
+test("slides to the left edge when dragged left out of bounds", async ({ page }) => {
   await openEditor(page, wide());
   await dragBlockBy(page, T("Wide"), -600, 0);
 
-  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 1-6', '"Tail" 4-9']);
+  expect(await tree(page)).toEqual(['"Header" 4-9', '"Wide" 0-5', '"Tail" 4-9']);
 });
 
 test("keeps its width while moving", async ({ page }) => {
