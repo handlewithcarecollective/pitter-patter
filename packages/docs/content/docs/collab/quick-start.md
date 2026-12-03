@@ -48,11 +48,11 @@ const collabAuthority = new CollabAuthority<Transaction<DB>>(
       // than `version` from your database using the transaction `tr` if provided.
     },
     saveDoc: async (tr, docId, docJSON, version) => {
-      // Update the document state and version for `docId` in your databse using
+      // Update the document state and version for `docId` in your database using
       // the transaction `tr` if provided.
     },
     saveCommit: async (tr, docId, commitRef, commitVersion, commitSteps) => {
-      // Insert the commit for `docId` in your databse using the transaction `tr`
+      // Insert the commit for `docId` in your database using the transaction `tr`
       // if provided.
     },
     broadcastManager: new RedisBroadcastManager({
@@ -118,7 +118,7 @@ This client uses the endpoints you created above to send and listen for commits.
 ```ts
 // The LongPollListener listens for document changes at the GET
 // endpoint `/api/docs/:docId/commits` you created above
-const longPollListner = new LongPollListener(
+const longPollListener = new LongPollListener(
   new URL(`/api/docs/${doc.id}/commits`, "http://localhost:3000"),
 );
 
@@ -130,7 +130,7 @@ const collabClient = new CollabClient({
     // merge a new set of commits into your editor state for example:
     // const newEditorState = commits.reduce((acc, commit) => acc.apply(receiveCommitTransaction(acc, commit)), oldEditorState),
   },
-  listner: commitListener,
+  listener: commitListener,
 });
 ```
 
