@@ -367,8 +367,9 @@ function reduceState(
         value.activeNodePos === undefined
           ? undefined
           : oldState.doc.resolve(value.activeNodePos).depth;
-      const nextActiveDepth =
-        nextActiveNodePos === undefined ? undefined : newState.doc.resolve(nextActiveNodePos).depth;
+      const renderPlaceholder =
+        nextActiveNodePos !== undefined &&
+        activeDepth !== newState.doc.resolve(nextActiveNodePos).depth;
 
       if (meta.type === "reposition") {
         return {
@@ -381,11 +382,13 @@ function reduceState(
         ...value,
         activeNodePos: nextActiveNodePos,
         state: "dragging",
-        placeholderRect: activeDepth !== nextActiveDepth ? meta.payload.oldRect : undefined,
-        ...(meta.payload.newPos !== undefined &&
-          value.activeNodePos !== undefined && {
-            placeholderPos: tr.mapping.map(value.activeNodePos),
-          }),
+        placeholderRect: renderPlaceholder ? meta.payload.oldRect : undefined,
+        placeholderPos:
+          renderPlaceholder &&
+          meta.payload.newPos !== undefined &&
+          value.activeNodePos !== undefined
+            ? tr.mapping.map(value.activeNodePos)
+            : undefined,
       };
     }
     case "resize": {
