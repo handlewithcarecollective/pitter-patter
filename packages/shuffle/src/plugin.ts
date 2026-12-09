@@ -215,6 +215,7 @@ export function shuffle({
         },
         mousemove: throttle((view, event) => {
           if (!view.editable) return false;
+          if (view.root.shuffleDragging) return false;
 
           const elements = document.elementsFromPoint(event.clientX, event.clientY);
           const positions = elements
@@ -346,6 +347,11 @@ function reduceState(
         comp: randomRef(),
         activeNodePos: meta.payload.pos ?? undefined,
         state: "pending",
+        hoverPositions: computeHoverPositions(
+          newState.doc,
+          meta.payload.pos ?? undefined,
+          value.hoverPositions,
+        ),
         placeholderRect: undefined,
         placeholderPos: undefined,
       };
@@ -375,6 +381,11 @@ function reduceState(
         return {
           ...value,
           activeNodePos: nextActiveNodePos,
+          hoverPositions: computeHoverPositions(
+            newState.doc,
+            nextActiveNodePos,
+            value.hoverPositions,
+          ),
         };
       }
 
@@ -382,6 +393,11 @@ function reduceState(
         ...value,
         activeNodePos: nextActiveNodePos,
         state: "dragging",
+        hoverPositions: computeHoverPositions(
+          newState.doc,
+          nextActiveNodePos,
+          value.hoverPositions,
+        ),
         placeholderRect: renderPlaceholder ? meta.payload.oldRect : undefined,
         placeholderPos:
           renderPlaceholder &&
@@ -406,16 +422,41 @@ function reduceState(
           !mappedPos.deleted && {
             activeNodePos: mappedPos.pos,
           }),
-        hoverPositions: value.hoverPositions
-          .map(({ from, to }) => ({
-            from: tr.mapping.mapResult(from),
-            to: tr.mapping.mapResult(to),
-          }))
-          .filter(({ from, to }) => !from.deleted && !to.deleted)
-          .map(({ from, to }) => ({ from: from.pos, to: to.pos })),
+        hoverPositions: mapHoverPositions(tr, value.hoverPositions),
       };
     }
   }
+}
+
+/**
+ * Always return the actively dragged node as the hovered node
+ * if there is one. Otherwise return the current hovered nodes.
+ */
+function computeHoverPositions(
+  doc: Node,
+  activeNodePos: number | undefined,
+  current: ShufflePluginState["hoverPositions"],
+) {
+  const node = activeNodePos === undefined ? null : doc.nodeAt(activeNodePos);
+  const next =
+    node && activeNodePos !== undefined
+      ? [{ from: activeNodePos, to: activeNodePos + node.nodeSize }]
+      : [];
+  return arePositionsEqual(next, current) ? current : next;
+}
+
+function mapHoverPositions(tr: Transaction, current: ShufflePluginState["hoverPositions"]) {
+  if (!tr.docChanged) return current;
+
+  const next = current
+    .map(({ from, to }) => ({
+      from: tr.mapping.mapResult(from),
+      to: tr.mapping.mapResult(to),
+    }))
+    .filter(({ from, to }) => !from.deleted && !to.deleted)
+    .map(({ from, to }) => ({ from: from.pos, to: to.pos }));
+
+  return arePositionsEqual(next, current) ? current : next;
 }
 
 function buildDecorations(

@@ -3,7 +3,6 @@ import {
   useEditorEventCallback,
   useEditorStateSelector,
 } from "@handlewithcare/react-prosemirror";
-import { AutoLayout, createLayout, Timeline } from "animejs";
 import { animate } from "motion/mini";
 import { Node } from "prosemirror-model";
 import { NodeSelection } from "prosemirror-state";
@@ -15,6 +14,7 @@ import {
   useState,
 } from "react";
 
+import { LayoutAnimator } from "../layoutAnimation.ts";
 import { shufflePluginKey, ShufflePluginMeta } from "../plugin.ts";
 import { supportsResize } from "../schema.ts";
 import { resize } from "../transform/resize.ts";
@@ -200,8 +200,7 @@ export function useResizeHandlePointerDown(pos: number, side: "start" | "end") {
 
     view.root.shuffleDragging = true;
 
-    let layout: AutoLayout | null = null;
-    let currentAnimation: Timeline | null = null;
+    let layout: LayoutAnimator | null = null;
     let skeletonOn = false;
     const handleMove = throttle(function handleMove(e: PointerEvent) {
       if (!skeletonOn || !layout) {
@@ -211,18 +210,17 @@ export function useResizeHandlePointerDown(pos: number, side: "start" | "end") {
         if (!skeleton) return;
 
         skeletonOn = true;
-        layout = createLayout(view.dom, { duration: 150 });
+        layout = new LayoutAnimator(view);
         animate(skeleton, { opacity: 0.5 }, { duration: 0.25 });
       }
 
-      if (currentAnimation?.began && !currentAnimation.completed) return;
+      if (layout.isAnimating()) return;
 
       const tr = resize(view, pos, side, e.clientX);
 
       if (!tr) return;
 
-      // This doesn't do anything, at the moment?
-      currentAnimation = layout.update(() => {
+      layout.update(() => {
         view.dispatch(tr);
       });
     });

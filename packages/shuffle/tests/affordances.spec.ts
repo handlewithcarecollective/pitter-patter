@@ -4,11 +4,17 @@ import {
   aimPointerAt,
   cloneOffset,
   draggingFlag,
+  endDrag,
   findBlock,
   handleButtons,
   hoverPoint,
+  hoverPositionsId,
   openEditor,
+  pressHandle,
+  remoteInsert,
+  resizeHandleCenter,
   settle,
+  shuffleMetas,
   startDragOnHandle,
   tree,
   type BlockSpec,
@@ -79,6 +85,96 @@ test("only the block under the pointer is marked as hovered", async ({ page }) =
   const marked = page.locator(".shuffle-hover-block");
   await expect(marked).toHaveCount(1);
   await expect(marked).toHaveText("P3");
+});
+
+test("during a drag, the hovered block is the dragged one", async ({ page }) => {
+  await openEditor(page, six());
+  // The clone is a copy of the block taken when the drag starts, and lives outside the editor
+  const marked = page.locator(".ProseMirror .shuffle-hover-block");
+  const session = await startDragOnHandle(page, T("P3"));
+  await expect(marked).toHaveText(["P3"]);
+
+  // Moving past other blocks hovers them only on the way, and the hover marks must not land on
+  // whichever blocks the reorders shift into the dragged block's old position
+  const p1 = await findBlock(page, T("P1"));
+  await aimPointerAt(page, session, { x: session.pointer.x, y: p1.top + 3 });
+  await expect(marked).toHaveText(["P3"]);
+
+  const p5 = await findBlock(page, T("P5"));
+  await aimPointerAt(page, session, { x: session.pointer.x, y: p5.bottom - 3 });
+  await expect(marked).toHaveText(["P3"]);
+
+  await endDrag(page);
+  await expect(marked).toHaveText(["P3"]);
+});
+
+test("hover isn't tracked during a drag, only once it ends", async ({ page }) => {
+  await openEditor(page, six());
+  const marked = page.locator(".ProseMirror .shuffle-hover-block");
+  const session = await startDragOnHandle(page, T("P3"));
+  const before = (await shuffleMetas(page)).length;
+
+  // Every hover change is a transaction, and a re-render, which a drag can't afford on every move
+  const p1 = await findBlock(page, T("P1"));
+  const p5 = await findBlock(page, T("P5"));
+  await page.mouse.move(session.pointer.x, p1.top + 3, { steps: 10 });
+  await page.mouse.move(session.pointer.x, p5.bottom - 3, { steps: 20 });
+  await settle(page);
+  expect((await shuffleMetas(page)).slice(before)).not.toContain("hover");
+
+  await endDrag(page);
+  const point = await hoverPoint(page, T("P1"));
+  if (!point) throw new Error("No hover point for P1");
+  await page.mouse.move(point.x, point.y);
+  await expect(marked).toHaveText(["P1"]);
+});
+
+test("transactions that don't move the hovered blocks keep the hover state", async ({ page }) => {
+  await openEditor(page, six());
+  const point = await hoverPoint(page, T("P3"));
+  if (!point) throw new Error("No hover point for P3");
+  await page.mouse.move(point.x, point.y);
+  await expect(page.locator(".ProseMirror .shuffle-hover-block")).toHaveText(["P3"]);
+  const hovered = await hoverPositionsId(page);
+
+  await page.mouse.click(point.x, point.y);
+  await page.keyboard.press("End");
+  await remoteInsert(page, T("P5"), "!");
+  await settle(page);
+  expect(await hoverPositionsId(page)).toBe(hovered);
+
+  await remoteInsert(page, T("P1"), "!");
+  await settle(page);
+  expect(await hoverPositionsId(page)).not.toBe(hovered);
+});
+
+test("a hovered block's handle follows it when a resize moves its edge", async ({ page }) => {
+  await openEditor(page, [h("Header"), p("Para"), p("Tail")]);
+  // Pressing a block's drag handle without moving selects it, which shows its resize handles
+  await pressHandle(page, T("Para"));
+  await page.mouse.up();
+  await settle(page);
+
+  const offset = async () => {
+    const block = await findBlock(page, T("Para"));
+    const [handle] = (await handleButtons(page)).filter((button) => button.label === "Paragraph");
+    if (!handle) throw new Error("No drag handle for Para");
+    return { block: block.left, x: handle.left - block.left, y: handle.top - block.top };
+  };
+  const before = await offset();
+
+  const resize = await resizeHandleCenter(page, "start");
+  if (!resize) throw new Error("Selecting the block did not show its resize handles");
+  await page.mouse.move(resize.x, resize.y);
+  await page.mouse.down();
+  await page.mouse.move(resize.x + 160, resize.y, { steps: 20 });
+  await page.mouse.up();
+  await settle(page);
+
+  const after = await offset();
+  expect(after.block).toBeGreaterThan(before.block);
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
 });
 
 test("hover decorations can be turned off", async ({ page }) => {

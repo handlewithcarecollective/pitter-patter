@@ -1,9 +1,9 @@
-import { AutoLayout, Timeline, createLayout } from "animejs";
 import { animate } from "motion/mini";
 import { Selection, NodeSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import throttle from "raf-throttle";
 
+import { LayoutAnimator } from "./layoutAnimation.ts";
 import { ShufflePluginMeta, shufflePluginKey } from "./plugin.ts";
 import { AutoScroller, ScrollCalculator } from "./scroll.ts";
 import { autogroup } from "./transform/autogroup.ts";
@@ -12,20 +12,6 @@ import { reorder } from "./transform/reorder.ts";
 import { reposition } from "./transform/reposition.ts";
 import { TranslateCalculator } from "./translation.ts";
 import { ViewDesc } from "./viewDesc.ts";
-
-const LAYOUT_DURATION = 150;
-const LAYOUT_EASE = "inOut(3.5)";
-
-/**
- * Whether a layout timeline is still tweening the DOM (so it can't be
- * measured). A timeline that hasn't completed but is paused is finished from
- * our point of view; anime never marks an empty one (a transform that moved
- * nothing visually, e.g. reordering within a row whose grid columns fix the
- * layout) as `completed` (??).
- */
-function isAnimating(timeline: Timeline | null): timeline is Timeline {
-  return timeline !== null && !timeline.completed && !timeline.paused;
-}
 
 export function startDragOnPointerDown(
   view: EditorView,
@@ -82,8 +68,7 @@ export function startDragOnPointerDown(
 
   let clone: HTMLElement | null = null;
 
-  let layout: AutoLayout | null = null;
-  let currentAnimation: Timeline | null = null;
+  let layout: LayoutAnimator | null = null;
   let skeletonOn = false;
 
   let pendingMoveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,7 +89,7 @@ export function startDragOnPointerDown(
 
     const before = shufflePluginKey.getState(view.state)?.activeNodePos;
 
-    if (isAnimating(currentAnimation)) {
+    if (layout.isAnimating()) {
       // Mid-animation the DOM is in FLIP positions and can't be measured. If
       // the pointer then comes to rest, no further event would re-evaluate
       // this position, so schedule a re-run for when the animation is done.
@@ -131,7 +116,7 @@ export function startDragOnPointerDown(
 
     if (!tr) return;
 
-    currentAnimation = layout.update(() => {
+    layout.update(() => {
       view.dispatch(tr);
     });
 
@@ -171,7 +156,7 @@ export function startDragOnPointerDown(
 
       skeletonOn = true;
       animate(skeleton, { opacity: 0.5 }, { duration: 0.25 });
-      layout = createLayout(view.dom, { duration: LAYOUT_DURATION, ease: LAYOUT_EASE });
+      layout = new LayoutAnimator(view);
     }
 
     autoScroller.start(dom, e.clientX, e.clientY);
@@ -234,9 +219,7 @@ export function startDragOnPointerDown(
 
     animate(skeleton, { opacity: 0 }, { duration: 0.25 });
 
-    if (isAnimating(currentAnimation)) {
-      currentAnimation.complete();
-    }
+    layout?.complete();
 
     const before = shufflePluginKey.getState(view.state)?.activeNodePos;
 

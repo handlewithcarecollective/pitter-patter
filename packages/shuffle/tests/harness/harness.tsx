@@ -5,13 +5,15 @@ import {
   useEditorEffect,
 } from "@handlewithcare/react-prosemirror";
 import { type Node } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { EditorState, Plugin } from "prosemirror-state";
 import { Decoration, type EditorView } from "prosemirror-view";
 import { createRoot, type Root } from "react-dom/client";
 
 import {
   DragHandles,
+  ResizeHandles,
   shuffle,
+  shufflePluginKey,
   ShuffleSkeleton,
   supportsDrag,
   supportsResize,
@@ -55,6 +57,7 @@ const inflatables = [
 let root: Root | null = null;
 let currentView: EditorView | null = null;
 let renderId = 0;
+let stopRecording: (() => string[][]) | null = null;
 
 function Ready({ onReady }: { onReady: () => void }) {
   useEditorEffect(
@@ -90,6 +93,7 @@ function Harness({
         <ShuffleSkeleton>
           <ProseMirrorDoc />
           <DragHandles />
+          <ResizeHandles />
         </ShuffleSkeleton>
         <Ready onReady={onReady} />
       </ProseMirror>
@@ -104,7 +108,22 @@ function idle(): Promise<void> {
   });
 }
 
+let metas: string[] = [];
+
+const hoverPositionIds = new WeakMap<object, number>();
+let nextHoverPositionsId = 1;
+
+/** Records the type of every shuffle meta the editor's transactions carry. */
+const recordMetas = new Plugin({
+  filterTransaction(tr) {
+    const meta = tr.getMeta(shufflePluginKey) as { type: string } | undefined;
+    if (meta) metas.push(meta.type);
+    return true;
+  },
+});
+
 export function loadDoc(content: readonly unknown[], options: HarnessOptions = {}): Promise<void> {
+  metas = [];
   return new Promise((resolve) => {
     const state = EditorState.create({
       doc: schema.nodeFromJSON({ type: "doc", content }),
@@ -116,6 +135,7 @@ export function loadDoc(content: readonly unknown[], options: HarnessOptions = {
             : { hoverDecorations: (from: number, to: number) => hoverDecorations(from, to) }),
           startDragInContentDOM: options.startDragInContentDOM ?? false,
         }),
+        recordMetas,
       ],
     });
 
@@ -269,5 +289,65 @@ export const harness: ShuffleHarness = {
 
   dragging() {
     return document.shuffleDragging === true;
+  },
+
+  metas() {
+    return metas;
+  },
+
+  hoverPositionsId() {
+    const positions = shufflePluginKey.getState(editor().state)?.hoverPositions;
+    if (!positions) throw new Error("shuffle harness: no shuffle plugin state");
+    let id = hoverPositionIds.get(positions);
+    if (id === undefined) {
+      id = nextHoverPositionsId++;
+      hoverPositionIds.set(positions, id);
+    }
+    return id;
+  },
+
+  animations(ref) {
+    const block = harness.blocks().find((b) => matches(b, ref));
+    if (!block) throw new Error(`shuffle harness: no ${ref.type} block in document`);
+
+    const dom = editor().nodeDOM(block.pos);
+    if (!(dom instanceof HTMLElement)) return [];
+
+    const timing = new Set(["offset", "computedOffset", "easing", "composite"]);
+    const properties = new Set<string>();
+    for (const animation of dom.getAnimations()) {
+      if (!(animation.effect instanceof KeyframeEffect)) continue;
+      for (const keyframe of animation.effect.getKeyframes()) {
+        for (const property of Object.keys(keyframe)) {
+          if (!timing.has(property)) properties.add(property);
+        }
+      }
+    }
+    return [...properties].sort();
+  },
+
+  recordAnimations(refs) {
+    const seen = refs.map(() => new Set<string>());
+    let frame = 0;
+
+    function sample() {
+      refs.forEach((ref, index) => {
+        for (const property of harness.animations(ref)) seen[index]!.add(property);
+      });
+      frame = requestAnimationFrame(sample);
+    }
+    sample();
+
+    stopRecording = () => {
+      cancelAnimationFrame(frame);
+      return seen.map((properties) => [...properties].sort());
+    };
+  },
+
+  recordedAnimations() {
+    if (!stopRecording) throw new Error("shuffle harness: not recording animations");
+    const recorded = stopRecording();
+    stopRecording = null;
+    return recorded;
   },
 };

@@ -77,6 +77,11 @@ export function DragHandles(props: { handleComponent?: ComponentType<DragHandleP
     return reactKeyState.posToKey;
   });
 
+  // `hoverPositions` keeps its identity across transactions that don't move
+  // the hovered nodes, but a doc change can still move their DOM (e.g. a resize
+  // changes a block's columns without changing its position)
+  const doc = useEditorStateSelector((state) => state.doc);
+
   const [hoverOffsets, setHoverOffsets] = useState<Offsets[]>([]);
 
   useEditorEffect(
@@ -109,7 +114,7 @@ export function DragHandles(props: { handleComponent?: ComponentType<DragHandleP
 
       setHoverOffsets(offsets);
     },
-    [hoverStarts],
+    [hoverStarts, doc],
   );
 
   return (
