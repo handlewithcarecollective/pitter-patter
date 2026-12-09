@@ -88,6 +88,22 @@ export interface ShuffleHarness {
   remoteInsert(ref: BlockRef, text: string): void;
   /** Whether a shuffle drag is in progress. */
   dragging(): boolean;
+  /**
+   * The CSS properties currently being animated on `ref`'s own DOM (not its
+   * descendants'), e.g. `["translate"]` while it slides to a new position.
+   */
+  animations(ref: BlockRef): string[];
+  /**
+   * Start recording, every frame, which CSS properties are animated on each of
+   * `refs`. Layout animations are over before a move settles, so this is how a
+   * spec sees them.
+   */
+  recordAnimations(refs: BlockRef[]): void;
+  /**
+   * Stop recording, and return every property seen animating on each of the
+   * refs passed to `recordAnimations`, in the same order.
+   */
+  recordedAnimations(): string[][];
 }
 
 declare global {

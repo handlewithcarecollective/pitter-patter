@@ -103,6 +103,29 @@ export function draggingFlag(page: Page): Promise<boolean> {
   return page.evaluate(() => window.__shuffle.dragging());
 }
 
+/** The CSS properties currently being animated on the block's own DOM. */
+export function animations(page: Page, spec: BlockSpec): Promise<string[]> {
+  const ref = { type: spec.type ?? "", ...(spec.text !== undefined && { text: spec.text }) };
+  return page.evaluate((ref) => window.__shuffle.animations(ref), ref);
+}
+
+/**
+ * Records which CSS properties get animated on each of `specs` until the returned function is
+ * called, which resolves to them, in the same order. Layout animations are over before a move
+ * settles, so start recording before the move that should trigger them.
+ */
+export async function recordAnimations(
+  page: Page,
+  specs: BlockSpec[],
+): Promise<() => Promise<string[][]>> {
+  const refs = specs.map((spec) => ({
+    type: spec.type ?? "",
+    ...(spec.text !== undefined && { text: spec.text }),
+  }));
+  await page.evaluate((refs) => window.__shuffle.recordAnimations(refs), refs);
+  return () => page.evaluate(() => window.__shuffle.recordedAnimations());
+}
+
 export async function remoteInsert(page: Page, spec: BlockSpec, text: string): Promise<void> {
   const ref = { type: spec.type ?? "", ...(spec.text !== undefined && { text: spec.text }) };
   await page.evaluate(({ ref, text }) => window.__shuffle.remoteInsert(ref, text), {
@@ -164,6 +187,20 @@ export function handleButtons(page: Page): Promise<HandleButton[]> {
       };
     }),
   );
+}
+
+/**
+ * The centre of the selected block's resize handle on `side`, or null when no block is selected.
+ */
+export function resizeHandleCenter(page: Page, side: "start" | "end"): Promise<Point | null> {
+  return page.evaluate((side) => {
+    const handle = document.querySelector(
+      side === "start" ? ".shuffle-left-resize-handle" : ".shuffle-right-resize-handle",
+    );
+    if (!handle) return null;
+    const rect = handle.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }, side);
 }
 
 export async function pressHandle(page: Page, spec: BlockSpec): Promise<DragSession> {

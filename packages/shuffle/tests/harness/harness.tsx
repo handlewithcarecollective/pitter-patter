@@ -11,6 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 
 import {
   DragHandles,
+  ResizeHandles,
   shuffle,
   ShuffleSkeleton,
   supportsDrag,
@@ -55,6 +56,7 @@ const inflatables = [
 let root: Root | null = null;
 let currentView: EditorView | null = null;
 let renderId = 0;
+let stopRecording: (() => string[][]) | null = null;
 
 function Ready({ onReady }: { onReady: () => void }) {
   useEditorEffect(
@@ -90,6 +92,7 @@ function Harness({
         <ShuffleSkeleton>
           <ProseMirrorDoc />
           <DragHandles />
+          <ResizeHandles />
         </ShuffleSkeleton>
         <Ready onReady={onReady} />
       </ProseMirror>
@@ -269,5 +272,50 @@ export const harness: ShuffleHarness = {
 
   dragging() {
     return document.shuffleDragging === true;
+  },
+
+  animations(ref) {
+    const block = harness.blocks().find((b) => matches(b, ref));
+    if (!block) throw new Error(`shuffle harness: no ${ref.type} block in document`);
+
+    const dom = editor().nodeDOM(block.pos);
+    if (!(dom instanceof HTMLElement)) return [];
+
+    const timing = new Set(["offset", "computedOffset", "easing", "composite"]);
+    const properties = new Set<string>();
+    for (const animation of dom.getAnimations()) {
+      if (!(animation.effect instanceof KeyframeEffect)) continue;
+      for (const keyframe of animation.effect.getKeyframes()) {
+        for (const property of Object.keys(keyframe)) {
+          if (!timing.has(property)) properties.add(property);
+        }
+      }
+    }
+    return [...properties].sort();
+  },
+
+  recordAnimations(refs) {
+    const seen = refs.map(() => new Set<string>());
+    let frame = 0;
+
+    function sample() {
+      refs.forEach((ref, index) => {
+        for (const property of harness.animations(ref)) seen[index]!.add(property);
+      });
+      frame = requestAnimationFrame(sample);
+    }
+    sample();
+
+    stopRecording = () => {
+      cancelAnimationFrame(frame);
+      return seen.map((properties) => [...properties].sort());
+    };
+  },
+
+  recordedAnimations() {
+    if (!stopRecording) throw new Error("shuffle harness: not recording animations");
+    const recorded = stopRecording();
+    stopRecording = null;
+    return recorded;
   },
 };
