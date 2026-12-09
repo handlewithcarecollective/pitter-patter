@@ -103,6 +103,11 @@ export function draggingFlag(page: Page): Promise<boolean> {
   return page.evaluate(() => window.__shuffle.dragging());
 }
 
+/** The type of every shuffle plugin meta dispatched since the document was loaded. */
+export function shuffleMetas(page: Page): Promise<string[]> {
+  return page.evaluate(() => window.__shuffle.metas());
+}
+
 /** The CSS properties currently being animated on the block's own DOM. */
 export function animations(page: Page, spec: BlockSpec): Promise<string[]> {
   const ref = { type: spec.type ?? "", ...(spec.text !== undefined && { text: spec.text }) };

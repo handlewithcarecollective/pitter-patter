@@ -89,6 +89,11 @@ export interface ShuffleHarness {
   /** Whether a shuffle drag is in progress. */
   dragging(): boolean;
   /**
+   * The type of every shuffle plugin meta (`"start"`, `"hover"`, `"map"`, ...)
+   * dispatched since the document was loaded, in order.
+   */
+  metas(): string[];
+  /**
    * The CSS properties currently being animated on `ref`'s own DOM (not its
    * descendants'), e.g. `["translate"]` while it slides to a new position.
    */

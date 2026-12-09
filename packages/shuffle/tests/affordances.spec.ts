@@ -4,11 +4,13 @@ import {
   aimPointerAt,
   cloneOffset,
   draggingFlag,
+  endDrag,
   findBlock,
   handleButtons,
   hoverPoint,
   openEditor,
   settle,
+  shuffleMetas,
   startDragOnHandle,
   tree,
   type BlockSpec,
@@ -79,6 +81,48 @@ test("only the block under the pointer is marked as hovered", async ({ page }) =
   const marked = page.locator(".shuffle-hover-block");
   await expect(marked).toHaveCount(1);
   await expect(marked).toHaveText("P3");
+});
+
+test("during a drag, the hovered block is the dragged one", async ({ page }) => {
+  await openEditor(page, six());
+  // The clone is a copy of the block taken when the drag starts, and lives outside the editor
+  const marked = page.locator(".ProseMirror .shuffle-hover-block");
+  const session = await startDragOnHandle(page, T("P3"));
+  await expect(marked).toHaveText(["P3"]);
+
+  // Moving past other blocks hovers them only on the way, and the hover marks must not land on
+  // whichever blocks the reorders shift into the dragged block's old position
+  const p1 = await findBlock(page, T("P1"));
+  await aimPointerAt(page, session, { x: session.pointer.x, y: p1.top + 3 });
+  await expect(marked).toHaveText(["P3"]);
+
+  const p5 = await findBlock(page, T("P5"));
+  await aimPointerAt(page, session, { x: session.pointer.x, y: p5.bottom - 3 });
+  await expect(marked).toHaveText(["P3"]);
+
+  await endDrag(page);
+  await expect(marked).toHaveText(["P3"]);
+});
+
+test("hover isn't tracked during a drag, only once it ends", async ({ page }) => {
+  await openEditor(page, six());
+  const marked = page.locator(".ProseMirror .shuffle-hover-block");
+  const session = await startDragOnHandle(page, T("P3"));
+  const before = (await shuffleMetas(page)).length;
+
+  // Every hover change is a transaction, and a re-render, which a drag can't afford on every move
+  const p1 = await findBlock(page, T("P1"));
+  const p5 = await findBlock(page, T("P5"));
+  await page.mouse.move(session.pointer.x, p1.top + 3, { steps: 10 });
+  await page.mouse.move(session.pointer.x, p5.bottom - 3, { steps: 20 });
+  await settle(page);
+  expect((await shuffleMetas(page)).slice(before)).not.toContain("hover");
+
+  await endDrag(page);
+  const point = await hoverPoint(page, T("P1"));
+  if (!point) throw new Error("No hover point for P1");
+  await page.mouse.move(point.x, point.y);
+  await expect(marked).toHaveText(["P1"]);
 });
 
 test("hover decorations can be turned off", async ({ page }) => {

@@ -5,7 +5,7 @@ import {
   useEditorEffect,
 } from "@handlewithcare/react-prosemirror";
 import { type Node } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { EditorState, Plugin } from "prosemirror-state";
 import { Decoration, type EditorView } from "prosemirror-view";
 import { createRoot, type Root } from "react-dom/client";
 
@@ -13,6 +13,7 @@ import {
   DragHandles,
   ResizeHandles,
   shuffle,
+  shufflePluginKey,
   ShuffleSkeleton,
   supportsDrag,
   supportsResize,
@@ -107,7 +108,19 @@ function idle(): Promise<void> {
   });
 }
 
+let metas: string[] = [];
+
+/** Records the type of every shuffle meta the editor's transactions carry. */
+const recordMetas = new Plugin({
+  filterTransaction(tr) {
+    const meta = tr.getMeta(shufflePluginKey) as { type: string } | undefined;
+    if (meta) metas.push(meta.type);
+    return true;
+  },
+});
+
 export function loadDoc(content: readonly unknown[], options: HarnessOptions = {}): Promise<void> {
+  metas = [];
   return new Promise((resolve) => {
     const state = EditorState.create({
       doc: schema.nodeFromJSON({ type: "doc", content }),
@@ -119,6 +132,7 @@ export function loadDoc(content: readonly unknown[], options: HarnessOptions = {
             : { hoverDecorations: (from: number, to: number) => hoverDecorations(from, to) }),
           startDragInContentDOM: options.startDragInContentDOM ?? false,
         }),
+        recordMetas,
       ],
     });
 
@@ -272,6 +286,10 @@ export const harness: ShuffleHarness = {
 
   dragging() {
     return document.shuffleDragging === true;
+  },
+
+  metas() {
+    return metas;
   },
 
   animations(ref) {

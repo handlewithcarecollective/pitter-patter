@@ -215,6 +215,7 @@ export function shuffle({
         },
         mousemove: throttle((view, event) => {
           if (!view.editable) return false;
+          if (view.root.shuffleDragging) return false;
 
           const elements = document.elementsFromPoint(event.clientX, event.clientY);
           const positions = elements
@@ -346,6 +347,7 @@ function reduceState(
         comp: randomRef(),
         activeNodePos: meta.payload.pos ?? undefined,
         state: "pending",
+        hoverPositions: activeNodeHoverPositions(newState.doc, meta.payload.pos ?? undefined),
         placeholderRect: undefined,
         placeholderPos: undefined,
       };
@@ -375,6 +377,7 @@ function reduceState(
         return {
           ...value,
           activeNodePos: nextActiveNodePos,
+          hoverPositions: activeNodeHoverPositions(newState.doc, nextActiveNodePos),
         };
       }
 
@@ -382,6 +385,7 @@ function reduceState(
         ...value,
         activeNodePos: nextActiveNodePos,
         state: "dragging",
+        hoverPositions: activeNodeHoverPositions(newState.doc, nextActiveNodePos),
         placeholderRect: renderPlaceholder ? meta.payload.oldRect : undefined,
         placeholderPos:
           renderPlaceholder &&
@@ -416,6 +420,19 @@ function reduceState(
       };
     }
   }
+}
+
+/**
+ * Hover positions aren't updated while a drag is in progress (see the
+ * `mousemove` handler), and the drag's transactions move nodes around, so
+ * mapping the old hover positions through them would land on whichever nodes
+ * end up there. The node being dragged is the one under the pointer, so it is
+ * the one that's hovered.
+ */
+function activeNodeHoverPositions(doc: Node, pos: number | undefined) {
+  if (pos === undefined) return [];
+  const node = doc.nodeAt(pos);
+  return node ? [{ from: pos, to: pos + node.nodeSize }] : [];
 }
 
 function buildDecorations(
