@@ -108,6 +108,11 @@ export function shuffleMetas(page: Page): Promise<string[]> {
   return page.evaluate(() => window.__shuffle.metas());
 }
 
+/** An id for the plugin's `hoverPositions` array, which changes only when the array is replaced. */
+export function hoverPositionsId(page: Page): Promise<number> {
+  return page.evaluate(() => window.__shuffle.hoverPositionsId());
+}
+
 /** The CSS properties currently being animated on the block's own DOM. */
 export function animations(page: Page, spec: BlockSpec): Promise<string[]> {
   const ref = { type: spec.type ?? "", ...(spec.text !== undefined && { text: spec.text }) };

@@ -110,6 +110,9 @@ function idle(): Promise<void> {
 
 let metas: string[] = [];
 
+const hoverPositionIds = new WeakMap<object, number>();
+let nextHoverPositionsId = 1;
+
 /** Records the type of every shuffle meta the editor's transactions carry. */
 const recordMetas = new Plugin({
   filterTransaction(tr) {
@@ -290,6 +293,17 @@ export const harness: ShuffleHarness = {
 
   metas() {
     return metas;
+  },
+
+  hoverPositionsId() {
+    const positions = shufflePluginKey.getState(editor().state)?.hoverPositions;
+    if (!positions) throw new Error("shuffle harness: no shuffle plugin state");
+    let id = hoverPositionIds.get(positions);
+    if (id === undefined) {
+      id = nextHoverPositionsId++;
+      hoverPositionIds.set(positions, id);
+    }
+    return id;
   },
 
   animations(ref) {

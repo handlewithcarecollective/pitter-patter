@@ -94,6 +94,11 @@ export interface ShuffleHarness {
    */
   metas(): string[];
   /**
+   * An id for the shuffle plugin's current `hoverPositions` array, which stays
+   * the same for as long as the plugin keeps the same array.
+   */
+  hoverPositionsId(): number;
+  /**
    * The CSS properties currently being animated on `ref`'s own DOM (not its
    * descendants'), e.g. `["translate"]` while it slides to a new position.
    */
