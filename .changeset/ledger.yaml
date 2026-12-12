@@ -46,6 +46,11 @@
   dir: packages/shuffle
   intents:
     - clever-pandas-kick
+"@pitter-patter/shuffle@0.3.13":
+  dir: packages/shuffle
+  intents:
+    - honest-clouds-jump
+    - shiny-flowers-love
 "@pitter-patter/shuffle@0.3.7":
   dir: packages/shuffle
   intents:
